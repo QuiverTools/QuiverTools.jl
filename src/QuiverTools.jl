@@ -78,6 +78,9 @@ export is_nonempty, codimension_unstable_locus, codimension_singular_locus, dime
 # Hodge
 export hodge_diamond, hodge_polynomial, picard_rank, index, betti_numbers
 
+#Kac
+export nilpotentKacPolyfordimvec, KacPoly
+
 # Intersection cohomology
 export intersection_poincare_polynomial,
   intersection_betti_numbers,
