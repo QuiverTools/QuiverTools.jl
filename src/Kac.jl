@@ -384,8 +384,4 @@ function nilpotentKacPolyfordimvec(Q::Quiver, e::AbstractVector{Int})
     result = __coeff_at(KacPoly(Q, e), e) * (L - 1)
     return result
 end
-function nilpotentKacPolyfordimvec(Q::Quiver, e::AbstractVector{Int})
-    K, (L,) = __lefschetz()
-    result = __coeff_at(KacPoly(Q, e), e) * (L - 1)
-    return result
-end
+
