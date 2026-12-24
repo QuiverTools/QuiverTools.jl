@@ -313,8 +313,10 @@ general, a specialization of the completed algebra.
 
 The algorithm enumerates cuts of the expanded quiver (with `sum(M.d)` vertices),
 retains one cut per Weyl orbit, and uses a coinvariant basis of size
-`prod(factorial, M.d)`. Each divided alternant is computed by a reduced word
-of adjacent divided differences, without enumerating the Weyl group.
+`prod(factorial, M.d)`. All cut orbits enter the Novikov monoid computation.
+Only cuts with both levels connected in the underlying undirected graph are
+needed to generate relations. A cached determinant recurrence computes their
+divided alternants directly in the Chern classes of each vertex block.
 The cut enumeration is still exponential and the basis size factorial.
 No extra dependencies or user-supplied effective cone are required.
 
