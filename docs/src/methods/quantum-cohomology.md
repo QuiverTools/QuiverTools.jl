@@ -258,6 +258,16 @@ inside alternation, up to its sign.
 It therefore suffices to retain one cut for each tuple of selected-vertex
 counts in the original vertex blocks.
 
+For relation generation we can further restrict to cuts for which both
+levels induce connected subgraphs of the undirected expanded quiver.
+If a level is disconnected, take its components separately.
+For the zero level, use their complements modulo common translation.
+The negative edges for each new cut form a subset of the original negative
+edges, so each new cut is effective. The signs are compatible on every edge.
+The binomial identity above thus applies modulo the monoid kernel.
+Applying the divided alternant to this identity is valid because the
+multipliers can be expanded in the coinvariant basis over the invariant ring.
+
 Each divided alternant is computed by composing adjacent divided differences
 along a reduced word for the longest Weyl-group element.
 For the discriminant convention above, an adjacent operator is

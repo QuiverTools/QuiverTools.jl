@@ -206,6 +206,30 @@ function __qm_divided_alternant(f, differences)
   return f
 end
 
+# A cut with a disconnected level splits into smaller effective cuts.
+# Their negative edges are subsets of the original negative edges, and
+# no edge changes sign. For the zero level, use complementary indicators
+# modulo a common translation. The cut binomial then telescopes modulo
+# the Novikov monoid relations. Keep all cuts for monoid construction.
+function __qm_connected_cut(k, edges)
+  for level in (-1, 0)
+    component = falses(length(k))
+    component[findfirst(==(level), k)] = true
+    changed = true
+    while changed
+      changed = false
+      for (i, j, _) in edges
+        if k[i] == level == k[j] && component[i] != component[j]
+          component[i] = component[j] = true
+          changed = true
+        end
+      end
+    end
+    count(component) == count(==(level), k) || return false
+  end
+  return true
+end
+
 """
     quasimap_quantum_cohomology(M::QuiverModuliSpace; chi=nothing, verbose=false)
 
@@ -296,6 +320,7 @@ function quasimap_quantum_cohomology(
   alternants = typeof(R(0))[]
   root_coefficients = [M.d[i] + 1 - 2j for i in eachindex(M.d) for j in 1:M.d[i]]
   for (k, exponent) in zip(cuts, powers)
+    __qm_connected_cut(k, edges) || continue
     positive, negative = R(1), R(1)
     for (i, j, multiplicity) in edges
       pairing = k[j] - k[i]

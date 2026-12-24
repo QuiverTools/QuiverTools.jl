@@ -76,6 +76,7 @@ using Test, QuiverTools, Documenter, Logging
       differences, basis = QuiverTools.__qm_weyl_data(M.d, R, roots)
       coefficients = [M.d[i] + 1 - 2j for i in eachindex(M.d) for j in 1:M.d[i]]
       original, optimized = typeof(R(0))[], typeof(R(0))[]
+      connected = typeof(R(0))[]
       for (k, exponent) in zip(cuts, powers)
         positive, negative = R(1), R(1)
         for (i, j, multiplicity) in edges
@@ -90,9 +91,16 @@ using Test, QuiverTools, Documenter, Logging
           if k in orbit_cuts
             f = QuiverTools.__qm_divided_alternant(b * binomial, differences)
             iszero(f) || push!(optimized, f)
+            if !iszero(f) && QuiverTools.__qm_connected_cut(k, edges)
+              push!(connected, f)
+            end
           end
         end
       end
+      # Factorizations of a Novikov degree agree modulo the monoid kernel.
+      kernel = QuiverTools.__qm_monoid_relations(R, q, coordinates)
+      connected_ideal = S.std(S.Ideal(R, [connected; kernel]))
+      @test all(f -> iszero(S.reduce(f, connected_ideal)), original)
       original_ideal = S.std(S.Ideal(R, original))
       optimized_ideal = S.std(S.Ideal(R, optimized))
       @test all(f -> iszero(S.reduce(f, optimized_ideal)), QuiverTools.gens(original_ideal))
