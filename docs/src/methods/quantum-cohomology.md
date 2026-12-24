@@ -292,6 +292,80 @@ still factorial in the vertex dimensions through the coinvariant basis size.
 The interface is general; large dimension vectors can still be impractical.
 Use `verbose=true` to see the cut count, Weyl-orbit count, and relation-generation stage.
 
+## Small quantum connections of Fano quotients
+
+For an acyclic quiver, `quantum_connection` constructs the small divisor
+connection of a smooth Fano quotient using graph-space insertions.
+It requires a sincere primitive dimension vector of positive expected moduli
+dimension, nonempty canonical stable locus, no strictly semistable points
+and unstable locus of codimension at least two.
+A rational weight is accepted when the segment from canonical stability
+encounters no actual wall.
+The implementation tests semistability of both summands on a potential wall.
+It rejects cases outside these hypotheses.
+
+```julia
+using QuiverTools
+
+Q = Quiver([0 2 1; 0 0 2; 0 0 0])
+X = quantum_connection(Q, [1, 1, 2], [5, 1, -3])
+@assert verify_flatness(X)
+@assert quantum_period(X, 6) == [1, 0, 0, 6, 24, 0, 90]
+
+operators = divisor_matrices(X)
+spectrum = quantum_spectrum(X)
+record = quantum_data(X; order=100, compact=true)
+@assert divisor_matrices(record) == operators
+```
+
+With the optional `QuiverModuli62` package loaded, both
+`quantum_connection("51v-51")` and `quantum_connection("112.212.51c")`
+construct the same example.
+The extension accepts a decoded `Presentation` as well.
+A label for a quiver alone needs a dimension vector before use here.
+
+The columns of every matrix correspond to inputs.
+Each key of `X.multiplication` is a vector of Novikov exponents in the
+integral character basis `X.picard_basis`.
+Coordinates can be negative. Treat the key vectors as immutable.
+For each nonzero degree, the divisor equation rescales the anticanonical
+matrix by the degree on the divisor divided by the anticanonical degree.
+The classical divisor matrices are computed separately.
+`verify_flatness` checks the Laurent coefficients of the commutators.
+The spectrum uses the specialization at all ones. The period follows the
+anticanonical direction and includes degrees zero through the requested order.
+
+### Construction and scope
+
+The algorithm selects homogeneous Chern monomials by complementary
+intersection pairings. Their top integrals come from localization or
+relations associated to forbidden subrepresentations.
+A shared dimension-one vertex can split the calculation into a tensor product.
+
+The connection uses a separate graph-space computation from the polynomial
+presentation above. In particular it does not assume equality of the two
+products in index one.
+It uses the abelianized series with a Chern polynomial inserted at the
+shifted roots on the parametrized component. In the factorization
+``T=SP``, the nonconstant terms of ``S`` have negative powers of ``z``
+and ``P`` has nonnegative powers.
+For codimensions ``p_i,p_j`` and anticanonical degree ``g``, the exponent
+is ``p_j-p_i-g``. Only ``g`` up to the dimension plus one contributes to
+the residue. The scalar term in degree one is recorded in `X.mirror`
+and removed from quantum multiplication.
+
+The extension of the graph-space factorization to all inserted columns
+is a working mathematical assumption for general presentations.
+Checks include the unit, pairing, interpolation at an unused point,
+and an independent quantum Pieri comparison for the Grassmannian of
+two-dimensional quotients of a seven-dimensional vector space.
+
+`quantum_data` produces a portable record without requiring a JSON dependency
+in QuiverTools. Matrix row and column numbers, arrow endpoints and monomial
+indices in the record start at zero. Julia arrays use one-based indices.
+Parse integers exactly when reading these records. Fractions use strings
+of the form `"numerator/denominator"`.
+
 ## Reference
 
 ```@docs
@@ -305,4 +379,12 @@ quantum_normal_form
 gw_comparison
 specialize_quantum_parameters
 quantum_multiplication_matrix
+QuantumConnection
+quantum_connection
+divisor_matrices
+verify_flatness
+quantum_period
+quantum_spectrum
+quantum_differential_operator
+quantum_data
 ```
