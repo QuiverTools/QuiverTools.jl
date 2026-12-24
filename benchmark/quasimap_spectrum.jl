@@ -40,10 +40,13 @@ end
 # variables are specialized, their common degree divisor still gives a grading.
 # Start with the smallest graded piece and compose once around the cycle.
 function graded_charpoly(T, A, matrix, basis)
-  period = Int(foldl(gcd, A._anticanonical_degrees; init=big(0)))
-  period > 1 || return N.charpoly(T, matrix)
   rank = length(basis)
   @assert size(matrix) == (rank, rank)
+  # On small matrices, assembling the blocks costs more than the direct
+  # calculation. This crossover is empirical and only affects timing.
+  rank <= 16 && return N.charpoly(T, matrix)
+  period = Int(foldl(gcd, A._anticanonical_degrees; init=big(0)))
+  period > 1 || return N.charpoly(T, matrix)
   weights = [j for n in A.moduli.d for j in 1:n]
   grades = [
     mod(sum(weights .* first(QT.Singular.exponent_vectors(b))[1:length(weights)]), period)
@@ -117,6 +120,8 @@ end
 save_results()
 progress("WARMUP_START")
 spectrum(3; announce=false)
+# Three arrows use the direct calculation. Warm the graded path as well.
+any(>=(4), cases) && spectrum(4; announce=false)
 progress("WARMUP_DONE")
 for n in cases
   row = Dict{String,Any}("n" => n, "status" => "running", "samples" => Dict{String,Any}[])
