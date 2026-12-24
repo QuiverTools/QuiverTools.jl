@@ -35,6 +35,43 @@ function progress(message)
   println(message)
   flush(stdout)
 end
+
+# Anticanonical multiplication raises codimension by one. Once the Novikov
+# variables are specialized, their common degree divisor still gives a grading.
+# Start with the smallest graded piece and compose once around the cycle.
+function graded_charpoly(T, A, matrix, basis)
+  period = Int(foldl(gcd, A._anticanonical_degrees; init=big(0)))
+  period > 1 || return N.charpoly(T, matrix)
+  rank = length(basis)
+  @assert size(matrix) == (rank, rank)
+  weights = [j for n in A.moduli.d for j in 1:n]
+  grades = [
+    mod(sum(weights .* first(QT.Singular.exponent_vectors(b))[1:length(weights)]), period)
+    for b in basis
+  ]
+  # Check the hypothesis on this matrix, including the wraparound block.
+  for j in 1:rank, i in 1:rank
+    if grades[i] != mod(grades[j] + 1, period) && !iszero(matrix[i, j])
+      return N.charpoly(T, matrix)
+    end
+  end
+  t = N.gen(T)
+  period > rank && return t^rank
+  blocks = [findall(==(g), grades) for g in 0:(period - 1)]
+  start = argmin(length.(blocks))
+  s = length(blocks[start])
+  iszero(s) && return t^rank
+  composition = N.identity_matrix(N.QQ, s)
+  for k in 0:(period - 1)
+    columns = blocks[mod1(start + k, period)]
+    rows = blocks[mod1(start + k + 1, period)]
+    composition = matrix[rows, columns] * composition
+  end
+  small = N.charpoly(T, composition)
+  # det(t I - M) = t^(rank - period*s) det(t^period I - composition).
+  return t^(rank - period * s) * small(t^period)
+end
+
 function spectrum(n; announce=true)
   QT.empty_all_caches!()
   GC.gc()
@@ -53,7 +90,7 @@ function spectrum(n; announce=true)
   end
   matrix, basis, _ = multiplication.value
   announce && progress("PHASE n=$n matrix=$(multiplication.time) rank=$(length(basis))")
-  characteristic = @timed N.charpoly(T, matrix)
+  characteristic = @timed graded_charpoly(T, A, matrix, basis)
   announce && progress("PHASE n=$n charpoly=$(characteristic.time)")
   factorization = @timed N.factor(characteristic.value)
   total = (time_ns() - started) / 1.0e9
