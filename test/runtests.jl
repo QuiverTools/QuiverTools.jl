@@ -45,9 +45,20 @@ using Test, QuiverTools, Documenter, Logging
       f =
         sum(i * roots[i]^(i + 1) for i in 1:r; init=R(0)) +
         q[1] * prod(roots[i]^(i - 1) for i in 1:r; init=R(1)) + q[2]^2
+      # Express the same alternant in Chern classes, then pull it back.
+      B, variables = S.polynomial_ring(S.QQ, ["c$i" for i in 1:r] ∪ ["q1", "q2"])
+      offsets = cumsum([0; d])
+      classes = [
+        QuiverTools.symmetric_polynomial(j)(roots[(offsets[i] + 1):offsets[i + 1]])
+        for i in eachindex(d) for j in 1:d[i]
+      ]
+      inclusion = S.AlgebraHomomorphism(B, R, [classes; q])
+      caches = [Dict{Tuple,typeof(B(0))}() for _ in d]
       for b in basis
-        @test QuiverTools.__qm_divided_alternant(b * f, differences) ==
-          explicit_alternant(b * f, d, roots)
+        expected = explicit_alternant(b * f, d, roots)
+        @test QuiverTools.__qm_divided_alternant(b * f, differences) == expected
+        direct = QuiverTools.__qm_chern_alternant(b * f, d, variables, caches)
+        @test inclusion(direct) == expected
       end
       @test iszero(QuiverTools.__qm_divided_alternant(R(0), differences))
     end

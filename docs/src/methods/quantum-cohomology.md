@@ -268,14 +268,24 @@ The binomial identity above thus applies modulo the monoid kernel.
 Applying the divided alternant to this identity is valid because the
 multipliers can be expanded in the coinvariant basis over the invariant ring.
 
-Each divided alternant is computed by composing adjacent divided differences
-along a reduced word for the longest Weyl-group element.
-For the discriminant convention above, an adjacent operator is
-``f\mapsto(f-s_i f)/(\xi_{i+1}-\xi_i)``.
-This uses ``\sum_i d_i(d_i-1)/2`` operators instead of summing over the full
-Weyl group for each basis element.
-Every polynomial division is exact, followed by descent to Chern generators.
-No root or discriminant is inverted.
+For a monomial, alternation factors over the vertex blocks.
+In one block of size ``r``, the divided alternant is
+
+```math
+\begin{equation}
+\frac{\det(\xi_i^{a_j})}{\det(\xi_i^{j-1})}.
+\end{equation}
+```
+
+Sorting the exponents introduces the column permutation sign.
+Equal columns give zero, and sorted exponents ``0,\ldots,r-1`` give one.
+Otherwise the largest exponent is at least ``r``.
+Reduce its column with the monic polynomial
+``\prod_i(t-\xi_i)=\sum_{j=0}^r(-1)^j c_j t^{r-j}``, where ``c_0=1``.
+This recurrence decreases total degree and gives a polynomial directly in
+the Chern classes, without dividing by the discriminant.
+As the root ring is free over the invariant ring, these invariant generators
+already generate the contracted ideal. The Novikov variables are unchanged.
 
 The cut enumeration is exponential in ``\sum_i d_i`` and alternation is
 still factorial in the vertex dimensions through the coinvariant basis size.

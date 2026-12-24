@@ -230,6 +230,65 @@ function __qm_connected_cut(k, edges)
   return true
 end
 
+# For one block of rank r, compute det(x_i^a_j) / det(x_i^(j-1))
+# directly in the elementary symmetric functions c_1,...,c_r.
+# Sorting the columns introduces a sign. Equal columns give zero.
+# Otherwise the largest exponent is at least r, except in the base
+# case (0,...,r-1). Reduce that column with
+# t^r = c_1 t^(r-1) - c_2 t^(r-2) + ... + (-1)^(r-1) c_r.
+# Each recurrence decreases the total exponent. The caller supplies
+# a private exponent vector and a separate cache for each vertex.
+function __qm_block_alternant(powers, classes, cache)
+  B = parent(first(classes))
+  length(powers) == 1 && return classes[1]^powers[1]
+  sign = 1
+  for i in 2:length(powers)
+    for j in i:-1:2
+      powers[j - 1] == powers[j] && return B(0)
+      powers[j - 1] < powers[j] && break
+      powers[j - 1], powers[j] = powers[j], powers[j - 1]
+      sign = -sign
+    end
+  end
+  last(powers) < length(powers) && return B(sign)
+  key = Tuple(powers)
+  if !haskey(cache, key)
+    value = B(0)
+    for (j, c) in enumerate(classes)
+      lower = copy(powers)
+      lower[end] -= j
+      term = c * __qm_block_alternant(lower, classes, cache)
+      value = isodd(j) ? value + term : value - term
+    end
+    cache[key] = value
+  end
+  return sign == 1 ? cache[key] : -cache[key]
+end
+
+# Alternation of a monomial factors over vertex blocks. Novikov variables
+# are fixed by the Weyl group, so their exponents pass through unchanged.
+function __qm_chern_alternant(f, d, variables, caches)
+  B = parent(first(variables))
+  value = B(0)
+  for (coefficient, powers) in zip(Singular.coefficients(f), Singular.exponent_vectors(f))
+    term = B(coefficient)
+    start = 1
+    for (i, n) in enumerate(d)
+      iszero(n) && continue
+      block = start:(start + n - 1)
+      term *= __qm_block_alternant(powers[block], view(variables, block), caches[i])
+      iszero(term) && break
+      start += n
+    end
+    iszero(term) && continue
+    for j in start:length(variables)
+      iszero(powers[j]) || (term *= variables[j]^powers[j])
+    end
+    value += term
+  end
+  return value
+end
+
 """
     quasimap_quantum_cohomology(M::QuiverModuliSpace; chi=nothing, verbose=false)
 
@@ -312,12 +371,21 @@ function quasimap_quantum_cohomology(
   verbose &&
     @info "Effective cut degrees" cuts = cut_count cut_orbits = length(cuts) novikov_generators =
       m
-  R, vars = polynomial_ring(Singular.QQ,
-    ["xi$i$j" for i in eachindex(M.d) for j in 1:M.d[i]] ∪
+  B, bvars = polynomial_ring(Singular.QQ,
+    ["x$i$j" for i in eachindex(M.d) for j in 1:M.d[i]] ∪
     ["q$i" for i in 1:m])
+  thin = all(<=(1), M.d)
+  R, vars = if thin
+    B, bvars
+  else
+    polynomial_ring(Singular.QQ,
+      ["xi$i$j" for i in eachindex(M.d) for j in 1:M.d[i]] ∪
+      ["q$i" for i in 1:m])
+  end
   roots, qvars = vars[1:r], vars[(r + 1):end]
-  differences, basis = __qm_weyl_data(M.d, R, roots)
-  alternants = typeof(R(0))[]
+  _, basis = __qm_weyl_data(M.d, R, roots)
+  caches = [Dict{Tuple,typeof(B(0))}() for _ in M.d]
+  relations = typeof(B(0))[]
   root_coefficients = [M.d[i] + 1 - 2j for i in eachindex(M.d) for j in 1:M.d[i]]
   for (k, exponent) in zip(cuts, powers)
     __qm_connected_cut(k, edges) || continue
@@ -334,22 +402,14 @@ function quasimap_quantum_cohomology(
     root_sign = isodd(sum(root_coefficients .* k)) ? -1 : 1
     binomial = positive - root_sign * novikov * negative
     for b in basis
-      f = __qm_divided_alternant(b * binomial, differences)
-      iszero(f) || push!(alternants, f)
+      f = thin ? binomial : __qm_chern_alternant(b * binomial, M.d, bvars, caches)
+      iszero(f) || push!(relations, f)
     end
   end
 
-  B, bvars = polynomial_ring(Singular.QQ,
-    ["x$i$j" for i in eachindex(M.d) for j in 1:M.d[i]] ∪
-    ["q$i" for i in 1:m])
-  images = [
-    symmetric_polynomial(j)(roots[findall(==(i), vertices)])
-    for i in eachindex(M.d) for j in 1:M.d[i]
-  ]
-  inclusion = Singular.AlgebraHomomorphism(B, R, [images; qvars])
-  verbose && @info "Descending divided alternants" relations = length(alternants)
-  root_ideal = Singular.Ideal(R, isempty(alternants) ? [R(0)] : alternants)
-  relations = collect(gens(preimage(inclusion, root_ideal)))
+  # The root ring is free over its invariant ring. Since the generators
+  # are already invariant, their descents generate the contracted ideal.
+  verbose && @info "Divided alternants in Chern classes" relations = length(relations)
   push!(
     relations,
     sum(
