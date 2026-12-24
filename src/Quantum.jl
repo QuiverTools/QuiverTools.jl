@@ -575,7 +575,11 @@ function quantum_multiplication_matrix(A::QuasimapQuantumCohomology, f, values)
   Singular.dimension(ideal) == 0 ||
     throw(ArgumentError("the specialization must be nonzero and finite dimensional"))
   raw_basis = collect(gens(Singular.kbase(ideal)))
-  map = Singular.AlgebraHomomorphism(A.ring, ring, gens(ring))
+  # Lift the multiplier once into the ambient polynomial ring. The specialized
+  # ideal contains the original relations, so any lift gives the same product.
+  # Use its Gröbner basis directly for every column, avoiding division by one
+  # in the quotient and repeated evaluation of the specialization map.
+  representative = Singular.reduce(base_ring(ideal)(f), ideal)
   basis = [ring(b) for b in raw_basis]
   indices = Dict(
     Tuple(first(Singular.exponent_vectors(b))) => i
@@ -583,8 +587,8 @@ function quantum_multiplication_matrix(A::QuasimapQuantumCohomology, f, values)
   )
   N = Singular.Nemo
   matrix = N.zero_matrix(N.QQ, length(basis), length(basis))
-  for (j, b) in enumerate(basis)
-    product = __simplify(map(f) * b)
+  for (j, b) in enumerate(raw_basis)
+    product = Singular.reduce(representative * b, ideal)
     for (c, e) in zip(Singular.coefficients(product), Singular.exponent_vectors(product))
       matrix[indices[Tuple(e)], j] = N.QQ(BigInt(numerator(c)), BigInt(denominator(c)))
     end

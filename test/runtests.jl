@@ -302,6 +302,22 @@ using Test, QuiverTools, Documenter, Logging
     for relation in published_relations
       @test iszero(quantum_normal_form(A, relation))
     end
+    # Compare every column with multiplication in the quotient. A mixed
+    # class and a rational specialization exercise the lift and the q terms.
+    f = hA^2 + q * c + 1
+    matrix, basis, R = quantum_multiplication_matrix(A, f, [1 // 2])
+    specialize = S.AlgebraHomomorphism(A.ring, R, QuiverTools.gens(R))
+    for (j, element) in enumerate(basis)
+      product = normal(specialize(f) * element)
+      coefficients = Dict(
+        Tuple(e) => N.QQ(BigInt(numerator(a)), BigInt(denominator(a)))
+        for (a, e) in zip(S.coefficients(product), S.exponent_vectors(product))
+      )
+      @test all(
+        matrix[i, j] == get(coefficients, Tuple(first(S.exponent_vectors(b))), 0)
+        for (i, b) in enumerate(basis)
+      )
+    end
     a, _, _ = quantum_multiplication_matrix(A, hA, [1])
     b, _, _ = quantum_multiplication_matrix(B, hB, [1])
     T, _ = N.polynomial_ring(N.QQ, "t")
