@@ -180,6 +180,7 @@ include("Chow.jl")
 include("Teleman.jl")
 include("Bundles.jl")
 include("Quantum.jl")
+include("QuantumConnection/QuantumConnection.jl")
 include("Deprecated.jl")
 
 # Warm the JIT for the shared Chow/Hodge computation path so the user's first

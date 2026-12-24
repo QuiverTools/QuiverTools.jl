@@ -6,6 +6,8 @@ using Test, QuiverTools, Documenter, Logging
 # Tests that have mathematical significance
 # should be in the documentation doctests.
 
+include("QuantumConnection.jl")
+
 @testset "Quasimap quantum cohomology" begin
   S = QuiverTools.Singular
   N = S.Nemo
